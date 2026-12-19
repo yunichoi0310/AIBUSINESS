@@ -1,3 +1,4 @@
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -16,6 +17,8 @@ st.markdown(f"""
     .stApp {{ background-color: #FFFFFF; font-family: "Pretendard", "Noto Sans KR", sans-serif; }}
     [data-testid="stSidebar"] {{ background-color: {DARK}; }}
     [data-testid="stSidebar"] * {{ color: #E0E0E0 !important; }}
+    [data-testid="stSidebar"] input {{ color: #1A1A1A !important; }}
+    [data-testid="stSidebar"] [data-baseweb="select"] * {{ color: #1A1A1A !important; }}
     .hero {{
         background: linear-gradient(135deg, {BLUE} 0%, {BLUE_LIGHT} 100%);
         border-radius: 8px; padding: 48px 40px; margin-bottom: 16px;
@@ -59,6 +62,13 @@ SUM_COLS = ["impressions", "spend", "clicks", "leads", "orders", "revenue"]
 
 
 # ---------- 1. 비밀번호 ----------
+def get_expected_password():
+    try:
+        return st.secrets["APP_PASSWORD"]
+    except Exception:
+        return "kmis"
+
+
 def check_password():
     if st.session_state.get("authed"):
         return True
@@ -66,7 +76,7 @@ def check_password():
                 '<p>로그인 후 이용할 수 있습니다.</p></div>', unsafe_allow_html=True)
     pw = st.text_input("비밀번호를 입력하세요", type="password")
     if pw:
-        if pw == st.secrets.get("APP_PASSWORD", "kmis"):
+        if pw == get_expected_password():
             st.session_state["authed"] = True
             st.rerun()
         else:
@@ -78,10 +88,11 @@ if not check_password():
     st.stop()
 
 
-# ---------- 2. 데이터 ----------
+# ---------- 2. 데이터 (streamlit_app.py와 같은 폴더의 Marketing.csv 로드) ----------
 @st.cache_data
 def load_marketing():
-    df = pd.read_csv("data/Marketing.csv")
+    csv_path = Path(__file__).resolve().parent / "Marketing.csv"
+    df = pd.read_csv(csv_path)
     df["c_date"] = pd.to_datetime(df["c_date"])
     df["campaign"] = df["campaign_name"].str.lower().str.strip()
     df = df.rename(columns={"mark_spent": "spend"})
@@ -184,7 +195,7 @@ with tab1:
     st.markdown("<br>", unsafe_allow_html=True)
     if pd.notna(exp_customers) and pd.notna(breakeven):
         if exp_customers >= breakeven:
-            st.success(f"예상 손님 수가 손익분기보다 많습니다. 이 채널에 광고비를 쓸 만합니다.")
+            st.success("예상 손님 수가 손익분기보다 많습니다. 이 채널에 광고비를 쓸 만합니다.")
         else:
             gap = breakeven - exp_customers
             st.warning(f"예상 손님 수가 손익분기보다 약 {gap:,.0f}명 부족합니다. 광고비를 줄이거나 객단가를 올리는 방법을 검토하세요.")
@@ -229,10 +240,3 @@ st.markdown(
     '실제 소상공인 매장의 매출이나 손님 수를 보장하지 않습니다. 인과관계를 증명하지 않습니다.</div>',
     unsafe_allow_html=True,
 )
-[theme]
-primaryColor = "#3B71CA"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F5F7FA"
-textColor = "#000000"
-font = "sans serif"
-
