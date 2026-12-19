@@ -1,54 +1,301 @@
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="광고비 손익분기 계산기", page_icon="📊", layout="wide")
 
-# ---------- 디자인 (레퍼런스 기준: 파랑 그라데이션 히어로, 흰 콘텐츠, 검은 뉴스 바, 플랫 버튼) ----------
-BLUE = "#3B71CA"
-BLUE_LIGHT = "#6A99F5"
-DARK = "#1A1A1A"
-TEXT = "#000000"
-SUB = "#666666"
+# ---------- 디자인 (연한 블루-그레이 배경 + 카드 입체감 + 클릭 요소 강조) ----------
+BLUE = "#2563EB"
+BLUE_DARK = "#1D4ED8"
+BLUE_LIGHT = "#60A5FA"
+BG_SOFT = "#EEF3FA"
+DARK = "#111827"
+TEXT = "#0F172A"
+SUB = "#475569"
 
 st.markdown(f"""
 <style>
-    .stApp {{ background-color: #FFFFFF; font-family: "Pretendard", "Noto Sans KR", sans-serif; }}
-    [data-testid="stSidebar"] {{ background-color: {DARK}; }}
-    [data-testid="stSidebar"] * {{ color: #E0E0E0 !important; }}
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+    .stApp {{
+        background: linear-gradient(180deg, {BG_SOFT} 0%, #F6F9FE 60%, #EEF2F9 100%);
+        font-family: "Pretendard", "Noto Sans KR", sans-serif;
+        color: {TEXT};
+    }}
+    #MainMenu, footer {{ visibility: hidden; }}
+
+    /* 본문 최대 폭을 잡아 양옆이 텅 비어 보이지 않게 정렬 */
+    .block-container {{
+        max-width: 1180px;
+        padding-top: 2rem;
+        padding-bottom: 3.5rem;
+    }}
+
+    /* 사이드바 스타일링 */
+    [data-testid="stSidebar"] {{
+        background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
+        border-right: 1px solid #334155;
+    }}
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3,
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] span {{
+        color: #F1F5F9 !important;
+    }}
+    [data-testid="stSidebar"] input {{
+        color: #0F172A !important;
+        background-color: #FFFFFF !important;
+        font-weight: 600 !important;
+    }}
+    [data-testid="stSidebar"] [data-baseweb="select"] > div {{
+        background-color: #FFFFFF !important;
+        border-radius: 10px !important;
+        border: 2px solid {BLUE_LIGHT} !important;
+    }}
+    [data-testid="stSidebar"] [data-baseweb="select"] * {{
+        color: #0F172A !important;
+        font-weight: 600 !important;
+    }}
+
+    /* 히어로 배너 */
     .hero {{
-        background: linear-gradient(135deg, {BLUE} 0%, {BLUE_LIGHT} 100%);
-        border-radius: 8px; padding: 48px 40px; margin-bottom: 16px;
+        background: radial-gradient(circle at 85% 15%, rgba(255,255,255,0.22) 0%, transparent 40%),
+                    linear-gradient(135deg, #1E40AF 0%, {BLUE} 55%, #3B82F6 100%);
+        border-radius: 20px;
+        padding: 40px 42px;
+        margin-bottom: 16px;
+        box-shadow: 0 18px 40px -16px rgba(37, 99, 235, 0.45);
     }}
-    .hero h1 {{ color: #FFFFFF; font-size: 40px; font-weight: 800; margin: 0 0 12px 0; }}
-    .hero p {{ color: #E0E0E0; font-size: 17px; font-weight: 300; margin: 0; line-height: 1.6; }}
+    .hero-badge {{
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.18);
+        color: #FFFFFF;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 12px;
+        border-radius: 999px;
+        letter-spacing: 0.05em;
+        margin-bottom: 12px;
+    }}
+    .hero h1 {{
+        color: #FFFFFF;
+        font-size: 36px;
+        font-weight: 800;
+        margin: 0 0 10px 0;
+        letter-spacing: -0.02em;
+    }}
+    .hero p {{
+        color: #E2E8F0;
+        font-size: 16px;
+        font-weight: 400;
+        margin: 0;
+        line-height: 1.6;
+    }}
+
+    /* 안내 바 */
     .newsbar {{
-        background: {DARK}; color: #FFFFFF; border-radius: 4px;
-        padding: 12px 20px; margin-bottom: 32px; font-size: 14px;
-        display: flex; align-items: center; gap: 12px;
+        background: #FFFFFF;
+        color: {TEXT};
+        border: 1px solid #CBD5E1;
+        border-left: 5px solid {BLUE};
+        border-radius: 12px;
+        padding: 13px 18px;
+        margin-bottom: 24px;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.08);
     }}
-    .newsbar .tag {{ background: {BLUE}; padding: 2px 10px; border-radius: 4px; font-weight: 700; font-size: 12px; }}
-    .section-title {{ color: {TEXT}; font-size: 26px; font-weight: 700; margin: 24px 0 4px 0; }}
-    .section-sub {{ color: {SUB}; font-size: 15px; margin-bottom: 16px; }}
+    .newsbar .tag {{
+        background: #DBEAFE;
+        color: {BLUE_DARK};
+        padding: 3px 10px;
+        border-radius: 6px;
+        font-weight: 800;
+        font-size: 12px;
+        flex-shrink: 0;
+    }}
+
+    /* 로그인 전용 중앙 카드 */
+    .login-card {{
+        background: #FFFFFF;
+        border: 1px solid #DBE4F0;
+        border-radius: 22px;
+        padding: 32px 30px 24px 30px;
+        box-shadow: 0 20px 45px -18px rgba(37, 99, 235, 0.18);
+        margin-top: 12px;
+        margin-bottom: 16px;
+    }}
+    .login-features {{
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin: 18px 0 6px 0;
+    }}
+    .lf-item {{
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        padding: 12px 10px;
+        text-align: center;
+        font-size: 13px;
+        font-weight: 600;
+        color: #334155;
+    }}
+    .lf-item b {{
+        display: block;
+        font-size: 18px;
+        margin-bottom: 4px;
+    }}
+
+    /* 섹션 타이틀 */
+    .section-title {{
+        color: {TEXT};
+        font-size: 22px;
+        font-weight: 800;
+        margin: 12px 0 4px 0;
+    }}
+    .section-sub {{
+        color: {SUB};
+        font-size: 14.5px;
+        margin-bottom: 18px;
+    }}
+
+    /* KPI 카드 */
     .card {{
-        background: #FFFFFF; border: 1px solid #E5E5E5; border-radius: 8px;
-        padding: 20px; box-shadow: none; text-align: left;
+        background: #FFFFFF;
+        border: 1px solid #DCE5F2;
+        border-top: 4px solid {BLUE};
+        border-radius: 16px;
+        padding: 22px 22px;
+        box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.12);
+        text-align: left;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
     }}
-    .card .label {{ color: {SUB}; font-size: 13px; }}
-    .card .value {{ color: {BLUE}; font-size: 28px; font-weight: 800; margin-top: 4px; }}
-    .card .hint {{ color: {SUB}; font-size: 13px; margin-top: 6px; }}
-    .stButton > button, .stDownloadButton > button {{
-        background-color: {BLUE}; color: #FFFFFF; border: none; border-radius: 6px;
-        padding: 10px 20px; font-weight: 600;
+    .card:hover {{
+        transform: translateY(-2px);
+        box-shadow: 0 14px 28px -12px rgba(37, 99, 235, 0.22);
     }}
-    .stButton > button:hover {{ background-color: {BLUE_LIGHT}; color: #FFFFFF; }}
-    .stTabs [data-baseweb="tab-list"] {{ gap: 24px; border-bottom: 1px solid #E5E5E5; }}
-    .stTabs [aria-selected="true"] {{ color: {BLUE} !important; }}
-    .stTabs [data-baseweb="tab-highlight"] {{ background-color: {BLUE} !important; }}
-    .stNumberInput input, .stTextInput input {{ border-radius: 6px !important; }}
+    .card .label {{
+        color: {SUB};
+        font-size: 13.5px;
+        font-weight: 700;
+    }}
+    .card .value {{
+        color: {BLUE_DARK};
+        font-size: 30px;
+        font-weight: 800;
+        margin-top: 6px;
+    }}
+    .card .hint {{
+        color: #64748B;
+        font-size: 12.5px;
+        margin-top: 8px;
+        background: #F8FAFC;
+        padding: 6px 10px;
+        border-radius: 8px;
+    }}
+
+    /* 흰색 패널 컨테이너 (차트/표 배경) */
+    .panel-box {{
+        background: #FFFFFF;
+        border: 1px solid #DCE5F2;
+        border-radius: 16px;
+        padding: 18px 22px;
+        margin-top: 14px;
+        box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.08);
+    }}
+
+    /* 클릭 요소 1: 버튼 & 폼 제출 버튼 눈에 확 띄게 */
+    .stButton > button,
+    .stDownloadButton > button,
+    [data-testid="stFormSubmitButton"] > button {{
+        background: linear-gradient(135deg, {BLUE} 0%, {BLUE_DARK} 100%) !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 12px !important;
+        padding: 12px 24px !important;
+        font-size: 15.5px !important;
+        font-weight: 700 !important;
+        box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.55) !important;
+        transition: all 0.18s ease !important;
+        cursor: pointer !important;
+    }}
+    .stButton > button p,
+    [data-testid="stFormSubmitButton"] > button p {{
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }}
+    .stButton > button:hover,
+    [data-testid="stFormSubmitButton"] > button:hover {{
+        transform: translateY(-2px) !important;
+        box-shadow: 0 12px 24px -6px rgba(37, 99, 235, 0.75) !important;
+        filter: brightness(1.06);
+    }}
+
+    /* 클릭 요소 2: 탭(Tab)을 큼직한 알약 버튼 형태로 강조 */
+    .stTabs [data-baseweb="tab-list"] {{
+        gap: 10px;
+        background: #DCE6F5;
+        padding: 7px;
+        border-radius: 14px;
+        border-bottom: none !important;
+        margin-bottom: 14px;
+    }}
+    .stTabs [data-baseweb="tab-highlight"],
+    .stTabs [data-baseweb="tab-border"] {{
+        display: none !important;
+    }}
+    .stTabs [data-baseweb="tab"] {{
+        height: auto !important;
+        background: #FFFFFF !important;
+        color: #334155 !important;
+        border-radius: 10px !important;
+        padding: 10px 20px !important;
+        font-weight: 700 !important;
+        font-size: 14.5px !important;
+        border: 1px solid #CBD5E1 !important;
+        transition: all 0.15s ease !important;
+    }}
+    .stTabs [data-baseweb="tab"]:hover {{
+        border-color: {BLUE} !important;
+        color: {BLUE} !important;
+        background: #F8FAFF !important;
+    }}
+    .stTabs [aria-selected="true"] {{
+        background: linear-gradient(135deg, {BLUE} 0%, {BLUE_DARK} 100%) !important;
+        color: #FFFFFF !important;
+        border-color: transparent !important;
+        box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.6) !important;
+    }}
+    .stTabs [aria-selected="true"] p {{
+        color: #FFFFFF !important;
+    }}
+
+    /* 클릭 요소 3: 입력창 테두리 및 포커스 효과 */
+    .stNumberInput input, .stTextInput input {{
+        border-radius: 10px !important;
+        border: 1.5px solid #94A3B8 !important;
+        padding: 10px 14px !important;
+        background-color: #FFFFFF !important;
+    }}
+    .stNumberInput input:focus, .stTextInput input:focus {{
+        border-color: {BLUE} !important;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2) !important;
+    }}
+
     .footer {{
-        background: {DARK}; color: #E0E0E0; border-radius: 8px;
-        padding: 20px 28px; margin-top: 40px; font-size: 13px; line-height: 1.7;
+        background: #1E293B;
+        color: #CBD5E1;
+        border-radius: 16px;
+        padding: 20px 26px;
+        margin-top: 36px;
+        font-size: 13px;
+        line-height: 1.7;
     }}
 </style>
 """, unsafe_allow_html=True)
@@ -58,19 +305,50 @@ CAT_KO = {"influencer": "인플루언서", "media": "미디어(배너)", "search
 SUM_COLS = ["impressions", "spend", "clicks", "leads", "orders", "revenue"]
 
 
-# ---------- 1. 비밀번호 ----------
+# ---------- 1. 비밀번호 (중앙 집중형 카드 + 명확한 로그인 클릭 버튼) ----------
+def get_expected_password():
+    try:
+        return st.secrets["APP_PASSWORD"]
+    except Exception:
+        return "kmis"
+
+
 def check_password():
     if st.session_state.get("authed"):
         return True
-    st.markdown('<div class="hero"><h1>광고비 손익분기 계산기</h1>'
-                '<p>로그인 후 이용할 수 있습니다.</p></div>', unsafe_allow_html=True)
-    pw = st.text_input("비밀번호를 입력하세요", type="password")
-    if pw:
-        if pw == st.secrets.get("APP_PASSWORD", "kmis"):
-            st.session_state["authed"] = True
-            st.rerun()
-        else:
-            st.error("비밀번호가 틀렸습니다.")
+
+    _, center_col, _ = st.columns([1, 1.5, 1])
+    with center_col:
+        st.markdown(
+            '<div class="hero" style="padding:36px 32px;text-align:center;">'
+            '<span class="hero-badge">📊 AI BUSINESS SIMULATOR</span>'
+            '<h1 style="font-size:32px;">광고비 손익분기 계산기</h1>'
+            '<p style="font-size:15px;">우리 매장 광고비, 최소 몇 명의 손님이 와야 본전인지 바로 계산해 보세요.</p>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="login-card">'
+            '<div style="font-size:16px;font-weight:800;color:#0F172A;">🔒 접속 인증</div>'
+            '<div style="font-size:13.5px;color:#64748B;margin-top:4px;">'
+            '비밀번호를 입력하고 아래 파란색 시작 버튼을 클릭하세요.</div>'
+            '<div class="login-features">'
+            '<div class="lf-item"><b>🧮</b>손익분기 역산</div>'
+            '<div class="lf-item"><b>📈</b>예상 손님 추정</div>'
+            '<div class="lf-item"><b>⚖️</b>4대 채널 비교</div>'
+            '</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        with st.form("login_form"):
+            pw = st.text_input("비밀번호 입력", type="password", placeholder="비밀번호를 입력하세요")
+            submitted = st.form_submit_button("🚀 계산기 시작하기  →", use_container_width=True)
+            if submitted:
+                if pw.strip() == get_expected_password():
+                    st.session_state["authed"] = True
+                    st.rerun()
+                else:
+                    st.error("비밀번호가 틀렸습니다. 다시 확인해 주세요.")
     return False
 
 
@@ -78,10 +356,11 @@ if not check_password():
     st.stop()
 
 
-# ---------- 2. 데이터 ----------
+# ---------- 2. 데이터 (streamlit_app.py와 같은 폴더의 Marketing.csv 로드) ----------
 @st.cache_data
 def load_marketing():
-    df = pd.read_csv("data/Marketing.csv")
+    csv_path = Path(__file__).resolve().parent / "Marketing.csv"
+    df = pd.read_csv(csv_path)
     df["c_date"] = pd.to_datetime(df["c_date"])
     df["campaign"] = df["campaign_name"].str.lower().str.strip()
     df = df.rename(columns={"mark_spent": "spend"})
@@ -122,25 +401,28 @@ ch_names = list(funnel.index)
 
 # 사이드바: 사장님 입력
 with st.sidebar:
-    st.markdown("### 사장님 정보 입력")
-    ad_budget = st.number_input("이번 달 광고비 (원)", min_value=0, value=1_000_000, step=50_000)
-    unit_price = st.number_input("객단가 (1명당 평균 결제액, 원)", min_value=1, value=20_000, step=1_000)
-    cost_rate = st.slider("원가율 (%)", 0, 90, 40)
-    channel = st.selectbox("광고 채널", ch_names)
+    st.markdown("### 🛠️ 사장님 조건 설정")
+    st.caption("아래 입력값을 바꾸면 우측 계산 결과가 즉시 업데이트됩니다.")
+    ad_budget = st.number_input("💰 이번 달 광고비 (원)", min_value=0, value=1_000_000, step=50_000)
+    unit_price = st.number_input("🧾 객단가 (1명당 결제액, 원)", min_value=1, value=20_000, step=1_000)
+    cost_rate = st.slider("📦 원가율 (%)", 0, 90, 40)
+    channel = st.selectbox("📢 광고 채널 선택 (클릭)", ch_names)
     st.markdown("---")
-    st.caption("입력값은 저장되지 않습니다.")
+    st.caption("※ 입력하신 정보는 별도로 저장되지 않습니다.")
 
 # 히어로 영역
 st.markdown(
-    '<div class="hero"><h1>광고비, 몇 명이 와야 본전일까요?</h1>'
-    '<p>광고비와 객단가만 입력하면 손익분기 손님 수를 계산하고,<br>'
-    '과거 채널 데이터로 예상 손님 수 구간을 보여드립니다.</p></div>',
+    '<div class="hero">'
+    '<span class="hero-badge">📊 AD BREAK-EVEN CALCULATOR</span>'
+    '<h1>광고비, 몇 명이 와야 본전일까요?</h1>'
+    '<p>왼쪽 메뉴에서 <b>광고비·객단가·원가율·채널</b>을 조정해 보세요.<br>'
+    '손익분기 손님 수와 과거 채널 전환율 기반 예상 손님 수를 즉시 비교해 드립니다.</p></div>',
     unsafe_allow_html=True,
 )
 
 st.markdown(
     '<div class="newsbar"><span class="tag">NOTICE</span>'
-    '<span>본 결과는 인도 시장 2021년 2월 데이터를 바탕으로 한 시뮬레이션입니다. 실제 매출을 보장하지 않습니다.</span></div>',
+    '<span>본 결과는 인도 시장 2021년 2월 캠페인 데이터를 바탕으로 한 시뮬레이션입니다. 실제 매장 매출을 단정하지 않습니다.</span></div>',
     unsafe_allow_html=True,
 )
 
@@ -155,28 +437,32 @@ sel = funnel.loc[channel]
 exp_customers = estimate_customers(ad_budget, sel)
 exp_profit = exp_customers * margin_per_customer - ad_budget if pd.notna(exp_customers) else np.nan
 
-tab1, tab2, tab3 = st.tabs(["1. 손익분기 계산", "2. 채널별 예상 손님 수", "3. 데이터 확인"])
+tab1, tab2, tab3 = st.tabs([
+    "🧮  1. 손익분기 계산",
+    "📊  2. 채널별 예상 손님 수 비교",
+    "🗂️  3. 원본 데이터 지표 확인",
+])
 
 with tab1:
-    st.markdown('<div class="section-title">손익분기 손님 수</div>'
-                '<div class="section-sub">광고비를 회수하려면 최소 이만큼의 손님이 필요합니다.</div>',
+    st.markdown('<div class="section-title">손익분기 손님 수 진단</div>'
+                '<div class="section-sub">광고비를 회수하려면 최소 몇 명의 결제 손님이 필요한지 보여줍니다.</div>',
                 unsafe_allow_html=True)
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown(f'<div class="card"><div class="label">손익분기 손님 수</div>'
+        st.markdown(f'<div class="card"><div class="label">🎯 손익분기 손님 수</div>'
                     f'<div class="value">{breakeven:,.0f} 명</div>'
-                    f'<div class="hint">손님 1명당 남는 이익 {margin_per_customer:,.0f}원 기준</div></div>',
+                    f'<div class="hint">손님 1명당 순마진 {margin_per_customer:,.0f}원 기준</div></div>',
                     unsafe_allow_html=True)
     with c2:
         exp_text = f"{exp_customers:,.0f} 명" if pd.notna(exp_customers) else "계산 불가"
-        st.markdown(f'<div class="card"><div class="label">예상 손님 수 ({channel})</div>'
+        st.markdown(f'<div class="card"><div class="label">👥 예상 손님 수 ({channel})</div>'
                     f'<div class="value">{exp_text}</div>'
-                    f'<div class="hint">과거 채널 전환율 기준 추정</div></div>',
+                    f'<div class="hint">과거 {channel} 채널 전환율 기준 추정</div></div>',
                     unsafe_allow_html=True)
     with c3:
         profit_text = f"{exp_profit:,.0f} 원" if pd.notna(exp_profit) else "계산 불가"
-        st.markdown(f'<div class="card"><div class="label">예상 순이익</div>'
+        st.markdown(f'<div class="card"><div class="label">💵 예상 순이익</div>'
                     f'<div class="value">{profit_text}</div>'
                     f'<div class="hint">예상 손님 수 × 1명당 이익 − 광고비</div></div>',
                     unsafe_allow_html=True)
@@ -184,12 +470,13 @@ with tab1:
     st.markdown("<br>", unsafe_allow_html=True)
     if pd.notna(exp_customers) and pd.notna(breakeven):
         if exp_customers >= breakeven:
-            st.success(f"예상 손님 수가 손익분기보다 많습니다. 이 채널에 광고비를 쓸 만합니다.")
+            st.success("✅ 예상 손님 수가 손익분기보다 많습니다. 선택한 채널에 광고비 집행을 긍정적으로 검토해 볼 만합니다.")
         else:
             gap = breakeven - exp_customers
-            st.warning(f"예상 손님 수가 손익분기보다 약 {gap:,.0f}명 부족합니다. 광고비를 줄이거나 객단가를 올리는 방법을 검토하세요.")
+            st.warning(f"⚠️ 예상 손님 수가 손익분기보다 약 {gap:,.0f}명 부족합니다. 광고비를 줄이거나 객단가를 올리는 방안을 검토하세요.")
 
-    st.markdown("**광고비 금액별 손익분기 곡선**")
+    st.markdown('<div class="panel-box">', unsafe_allow_html=True)
+    st.markdown("**📈 광고비 금액별 손익분기 vs 예상 손님 수 곡선**")
     grid = np.linspace(max(ad_budget * 0.5, 100_000), max(ad_budget * 2, 200_000), 20)
     curve = pd.DataFrame({
         "광고비(원)": grid,
@@ -197,10 +484,11 @@ with tab1:
         "예상 손님 수": [estimate_customers(b, sel) for b in grid],
     }).set_index("광고비(원)")
     st.line_chart(curve)
+    st.markdown('</div>', unsafe_allow_html=True)
 
 with tab2:
     st.markdown('<div class="section-title">채널별 예상 손님 수 비교</div>'
-                '<div class="section-sub">같은 광고비를 채널에 쓸 때 예상 손님 수를 비교합니다.</div>',
+                '<div class="section-sub">동일한 광고비를 4개 채널에 각각 집행했을 때의 기대 성과를 비교합니다.</div>',
                 unsafe_allow_html=True)
     rows = []
     for name in ch_names:
@@ -217,15 +505,15 @@ with tab2:
     st.caption("채널별 전환율은 Marketing.csv의 2021년 2월 합계로 계산했습니다. 채널마다 광고 단가와 전환 구조가 다르므로 참고용으로 보세요.")
 
 with tab3:
-    st.markdown('<div class="section-title">채널별 전환 지표</div>'
-                '<div class="section-sub">예상 계산에 쓰인 원본 지표입니다.</div>',
+    st.markdown('<div class="section-title">채널별 전환 지표 (원본 퍼널)</div>'
+                '<div class="section-sub">예상 손님 수 역산에 사용된 채널별 집계 데이터입니다.</div>',
                 unsafe_allow_html=True)
     st.dataframe(funnel.round(2), use_container_width=True)
     st.caption("클릭당 비용, 클릭→리드, 리드→주문 전환율로 광고비에서 손님 수를 거꾸로 추정합니다.")
 
 st.markdown(
-    '<div class="footer"><b>안내</b><br>'
-    '본 도구는 데이터 기반 시뮬레이션 프로토타입입니다. 인도 시장의 한 달 데이터를 사용했으며, '
-    '실제 소상공인 매장의 매출이나 손님 수를 보장하지 않습니다. 인과관계를 증명하지 않습니다.</div>',
+    '<div class="footer"><b>📌 이용 안내 및 한계 고지</b><br>'
+    '본 도구는 데이터 기반 의사결정 시뮬레이션 프로토타입입니다. 인도 시장의 2021년 2월 데이터를 사용했으며, '
+    '실제 소상공인 매장의 매출이나 방문 손님 수를 보장하거나 인과관계를 증명하지 않습니다.</div>',
     unsafe_allow_html=True,
 )
