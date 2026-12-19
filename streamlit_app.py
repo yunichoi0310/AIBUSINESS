@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="광고비 손익분기 계산기", page_icon="📊", layout="wide")
+st.set_page_config(page_title=" 소상공인을 위한 광고비 손익분기 계산기", page_icon="📊", layout="wide")
 
 # ---------- 디자인 (레퍼런스 기준: 파랑 그라데이션 히어로, 흰 콘텐츠, 검은 뉴스 바, 플랫 버튼) ----------
 BLUE = "#3B71CA"
